@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<!-- 之後在這裡逐步建立網頁內容，目前只保留檔案。 -->
+
+<html lang="zh-Hant">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>GameGuide 遊戲指南</title>
+    </head>
+
+    <body>
+        <h1>GameGuide 遊戲指南</h1>
+
+        <form>
+            <input type="text" name="keyword" placeholder="請輸入遊戲名稱">
+            <button type="submit">搜尋</button>
+        </form>
+
+        <p>搜尋關鍵字：{{ keyword }}</p>
+{% if keyword %}
+
+    <h2>搜尋結果（模擬資料）</h2>
+
+    {% for game in game_results %}
+        <p>{{ game["name"] }}：{{ game["price"] }}</p>
+    {% else %}
+        <p>查無符合的遊戲，請嘗試其他關鍵字。</p>
+    {% endfor %}
+
+{% endif %}
+    </body>
+</html>

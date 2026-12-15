@@ -1,0 +1,32 @@
+# Python 專用環境與快取
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+
+# 環境變數、金鑰、憑證與私人設定
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
+client_secret*.json
+secrets.*
+secrets/
+instance/
+
+# 暫存與編輯器個人設定
+*.log
+*.tmp
+*.bak
+*~
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
