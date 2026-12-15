@@ -9,6 +9,8 @@
 - 查無資料提示、未搜尋或純空白不顯示結果區、最多五筆。
 - 目前只有 Hades、Hades II 兩筆**模擬資料**；價格並非 Steam 或 Xbox 真實售價。
 
+2026-12-15 離線準備：已將這兩筆資料抽成 app.py 的 get_games()，首頁呼叫函式後沿用原有搜尋。Steam 真實串接尚未完成；學校網路封鎖與資料存取規範仍待處理，調查及待補 Notion 紀錄見 PROGRESS.md。
+
 後續目標為 Steam／Xbox 新台幣價格與相同版本比較、YouTube 影片、巴哈姆特攻略、資料整理分析、CSS 美化、LINE 官方帳號圖文選單及公開 HTTPS 部署。以上均未在本次新增。
 
 ## 開發環境與結構
@@ -79,7 +81,7 @@ Set-Location 'C:\Users\yuten\Desktop\GameGuide'
 .\.venv\Scripts\python.exe -X utf8 tests\test_stage0.py
 ```
 
-應顯示 `10/10 PASS`。包含七筆符合資料只顯示前五筆的獨立記憶體副本測試；副本沿用路由與模板，不寫回 app.py。既有 `print(keyword)` 會使測試輸出穿插關鍵字，屬目前程式行為。
+應顯示 `10/10 PASS`。包含暫時以七筆獨立資料替換 get_games()、經真正路由與模板只顯示前五筆的測試；測試後恢復原函式，不寫回 app.py。既有 `print(keyword)` 會使測試輸出穿插關鍵字，屬目前程式行為。
 
 先停止手動啟動的 Flask，再執行：
 
@@ -95,7 +97,7 @@ Set-Location 'C:\Users\yuten\Desktop\GameGuide'
 
 - Git 分支 master；階段 0 人工驗收 6/6、教學與理解測驗 8/8 已通過。本次結案以 `chore: complete GameGuide phase 0 initialization` 保存首個本機正式版本，實際提交結果以 `git log -1`、PROGRESS.md 與結案回報為準；沒有遠端，不自行推送。
 - .gitignore 保護 .venv、快取、.env、常見金鑰／憑證、私人設定與暫存；提交前仍需檢查清單。Git 初始化本身不產生可還原版本，須成功 commit 才保存選定變更。
-- get_games() 尚未實作；資料目前在 home() 內。測試程式使用 AST 在記憶體替換資料，僅供階段 0 驗證，非網站架構變更。
+- get_games() 已實作，目前只回傳原有模擬資料；尚未連外。測試用 Python 內建 unittest.mock.patch 暫時替換此函式，保留真正篩選與模板，沒有把 fixture 放入正式資料。
 - 只有英文名稱子字串比對；中文別名、類型、相關性排序、去重與多來源錯誤隔離仍待開發。
 - 未取得正式遊戲售價、圖片、商店或攻略資料。CSS 檔只有註解，模板尚未載入該樣式。
 - 未在乾淨新建的虛擬環境重裝；本次驗證針對現有 .venv。

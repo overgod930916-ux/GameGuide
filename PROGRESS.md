@@ -1,3 +1,145 @@
+# GameGuide 最新進度：離線 get_games() 重構結案
+
+日期：2026-12-15（Asia/Taipei）。本節優先；下方來源調查、失敗、待答與階段 0 紀錄完整保留為歷史。
+
+## 最終驗收與既有版本
+
+- 已實際核對階段 0 正式 Commit：`cdc2abc282d54dfea2ed45f4b876958c76ad4913`，訊息 `chore: complete GameGuide phase 0 initialization`。本次不是第一次提交，不回溯製造或改寫歷史。
+- 基線：本次重新執行 10/10 PASS；本機 HTTP：本次重新執行 6/6 HTTP PASS，結束碼皆 0。
+- 人工操作：ha、ii、minecraft，3/3 通過。自訂函式教學完成；理解題回答 A 正確，1/1 通過。證據為使用者本次回報及已讀取的 Notion ChatGPT 驗收／測驗紀錄。
+- 本次離線重構三項關卡均通過；Steam 真實串接尚未實作，不把模擬搜尋測試當作真實來源測試。
+
+## 本次結案操作（179～183）
+
+### 179｜核對 Git 與驗收證據
+
+讀取 AGENTS、PROGRESS、LEARNING、HANDOFF、程式及差異；檢查 status、log、remote、暫存區。起始為 master、只有階段 0 正式提交，六個預期檔案尚未暫存，沒有未追蹤檔或遠端。Git 沒有永久身分設定，沿用使用者先前確認的姓名及 email，僅以單次命令參數套用，不修改全域或專案身分設定。
+
+Notion 本次 fetch 成功，已核對 ChatGPT 的離線重構補記、人工驗收與理解題三筆紀錄。其交接曾因未附階段 0 hash 而標示需確認，本次已由本機 Git 核實，並非階段 0 沒有提交；保留該歷史敘述，再補入本次查證結果。ChatGPT 只補了操作摘要，沒有宣稱已讀到本機 172～178 全文；本次依原文補齊，避免誤稱先前已完整同步。
+
+### 180｜重新執行原有自動化測試
+
+由 Codex 命令工具在專案根目錄執行，沒有冒稱於 VS Code 終端機實測：
+
+```powershell
+Set-Location 'C:\Users\yuten\Desktop\GameGuide'
+.\.venv\Scripts\python.exe -X utf8 tests\test_stage0.py
+.\.venv\Scripts\python.exe -X utf8 tests\test_http_stage0.py
+```
+
+結果：10/10 PASS、6/6 HTTP PASS，結束碼 0；HTTP 六例皆 200，結果筆數依序為 0／2／2／1／0／0，測試停止自己建立的子程序。這輪沒有測試失敗，先前預期失敗與學網問題仍保留於舊操作紀錄。本次不更動程式或測試來取得通過。
+
+### 181｜敏感檔、差異與範圍檢查
+
+六個預期提交檔案為 app.py、tests/test_stage0.py、README.md、LEARNING.md、PROGRESS.md、CHATGPT_HANDOFF.md；程式與 README 差異沿用上一輪已驗收內容，本輪僅更新三份結案文件。十二個既有追蹤檔沒有 .venv、快取或敏感設定；常見 API Key／Token／私鑰／密碼賦值格式掃描無候選，僅列檔名位置，不輸出秘密值。以 git check-ignore -v 核對八個代表性環境／敏感／快取路徑全部命中，沒有建立真的敏感檔案。格式掃描不等同完整安全稽核。
+
+唯讀審查另核對函式抽取與 patch 位置正確、原篩選與模板仍受測試、原 HTTP 檔未改，沒有發現行為或範圍問題；審查沒有寫檔或執行測試。未新增外站請求、套件、圖片、CSS 或其他主要功能。
+
+### 182｜學習、進度與交接更新
+
+本輪僅增量更新 LEARNING.md、PROGRESS.md、CHATGPT_HANDOFF.md，記下人工 3/3、教學完成、理解 A 正確、階段 0 真實 hash 與新一輪重測結果；所有舊記錄保留。README、app.py 與測試的既有離線重構也一併納入本次獨立版本，沒有額外擴大修改。
+
+### 183｜同步與獨立提交準備
+
+沿用同一學校帳號及 Notion 頁面，補齊先前 172～178 操作原文，並追加本輪 179～183；實際成功回執於暫存前補入本節。提交前核對六檔暫存清單、內容與未暫存差異；通過後以 `refactor: extract game data retrieval function` 建立獨立本機 Commit。實際 hash 與最終 Git 狀態由結案回報、`git log -1` 及提交後 Notion 回執查驗，不在文件中預造自身 hash。
+
+沒有新設遠端、推送、重置、清除或 amend；原階段 0 提交保持不變。若提交操作受阻，必須報告實際失敗，不把準備提交寫成已成功。
+
+## 同步範圍與後續限制
+
+Notion 原頁：https://www.notion.so/43694d7b694281009a7af01c34dbdf4b 。ChatGPT 的人工與理解成果已讀取核對；172～178 原先因學網未同步的細節，本輪補齊時會明示為歷史補記，保留當時的失敗與待答狀態。最新結果以本節及 ChatGPT 已通過紀錄為準。
+
+本輪提交前同步已成功：工具回傳 `Page updated`，沒有警告或非同步任務；補齊 172～178 原文並追加 179～183，明示歷史補記及最新驗收結果，不重複宣稱 ChatGPT 先前已同步全部細節。實際提交 hash 與最終 Git 狀態於提交後另追加 Notion 回執，避免為寫入自身 hash 而產生第二次提交。
+
+get_games() 仍只回傳原兩筆模擬資料；Steam 存取規範、資料來源可行性與校網限制尚待後續處理。本輪不發出 Steam 請求、不更換來源、不新增功能。結案提交後停止開發，等待使用者指示。
+
+---
+
+# 離線準備操作歷史（完整保留）
+
+# GameGuide 最新進度：Steam 階段的離線準備
+
+日期：2026-12-15（Asia/Taipei）。使用者已同意進入 Steam 階段，之後確認學校網路會擋，要求「先操作其他項目」。本次依此改做同階段可離線完成的資料函式抽取與測試，不開始其他主要功能，不更換來源。
+
+## 目前結果與關卡
+
+| 項目 | 狀態 |
+|---|---|
+| 階段 0 | 維持正式結案；commit cdc2abc282d54dfea2ed45f4b876958c76ad4913，人工 6/6、教學與理解 8/8，補教紀錄保留 |
+| get_games() | 已實作，只回傳原有兩筆模擬資料，home() 改為呼叫函式 |
+| 離線回歸 | 更新後基線 10/10、本機 HTTP 6/6 通過，結束碼皆 0 |
+| Steam 真實查詢 | 尚未實作；沒有取得或驗證真實搜尋結果、圖片或價格 |
+| Steam 來源可行性 | 調查未完成；網路受阻，且自動化條款許可範圍待釐清 |
+| 本次人工操作與函式理解 | 待使用者驗收及回答；不得記為通過 |
+| Notion | 本輪讀取傳輸失敗；172～178 操作先存本機待補同步，不宣稱成功 |
+| Git | 保留既有正式 commit；本次變更未暫存、未提交或推送 |
+
+## 已核實的來源資訊及未決事項
+
+- [Steam robots.txt](https://store.steampowered.com/robots.txt) 未列出 /search/、/app/ 禁止規則；這不構成資料使用或自動擷取授權。
+- [Steam 訂戶協議第 4.C 節](https://store.steampowered.com/subscriber_agreement/#4) 對腳本、機器人與其他自動化互動有廣泛限制。需釐清商店資料擷取的適用範圍或取得許可，尚不能確認可合規直接爬取；未因 robots 未禁止便開始抓取。
+- [官方 IStoreService](https://partner.steamgames.com/doc/webapi/IStoreService) 的 GetAppList 需要 Web API key，文件提供商品清單與變動標記，沒有在該方法列出關鍵字搜尋或實際新台幣售價。此發現不能延伸成「所有官方 API 都不支援」。[ISteamApps](https://partner.steamgames.com/doc/webapi/ISteamApps?l=english) 文件已將舊 GetAppList/v2 標示棄用。
+- 尚未確認免費且符合本專題中英文搜尋、TW／TWD、圖片與商店連結的完整來源方案。第三方 API 僅列為後續可研究項目，未完成可行性驗證、未採用，也沒有向使用者索取金鑰。
+- 網路恢復後仍須先確認存取規範、來源能力與真實回應，再做串接；若需更換來源，依 Q5 提出優缺點並等待使用者同意。
+
+## 本輪操作紀錄（172～178，待補 Notion）
+
+### 172｜接手與範圍核對
+
+目的：確認現況並依 V1.0 接續 Steam 單一功能。動作：閱讀規範、最新進度、交接、學習、程式、模板、依賴與兩套測試，執行 git status／log／remote。結果：起始工作目錄乾淨、master、只有階段 0 正式版本，沒有遠端。使用 Superpowers 規劃、測試與驗證及 Caveman 精簡範圍；不重新訪談 Q1～Q11。唯讀代理分別調查來源與測試整合，不授權寫檔。
+
+### 173｜官方來源初查
+
+目的：確認先有可行來源再串接。動作：以網頁工具閱讀 robots、訂戶協議及官方 API 文件；結果與疑點見上節。沒有請求商店搜尋／價格端點，沒有選定替代來源，沒有接受條款或註冊付費服務。
+
+### 174｜連線失敗與使用者調整方向
+
+Notion fetch 回報傳輸錯誤，連至工具服務失敗；本輪沒有同步成功。部分網頁查詢長時間無回應而停止。本機透過既有 .venv Requests 唯讀請求官方訂戶協議，經工具權限審核仍回報 ConnectionError／WinError 10053；唯讀調查代理另記 DNS getaddrinfo 失敗。沒有更換代理、關閉驗證或停用網路保護。
+
+瀏覽器工具先回報工作階段重置，重試開啟官方政策頁則回報 ERR_NAME_NOT_RESOLVED；選取該失敗頁另遭工具 URL 政策擋下，沒有讀到政策頁或繞過限制。不能將這些連線錯誤當作 Steam 已回傳 403／429，亦不能單憑錯誤判定封鎖來源。使用者隨後確認「因為我連學網，現在會擋住，先操作其他項目」，因此停止額外連外請求與 Notion 重試，改做離線準備。
+
+### 175｜離線設計與先失敗的測試
+
+目的：將資料取得與首頁篩選分開，為後續串接預留簡單函式。設計：get_games() 回傳原兩筆模擬資料，home() 只將原 all_games 串列定義改為 all_games = get_games()；現有搜尋與模板保持相同行為。
+
+先修改 tests/test_stage0.py，將 AST 程式副本注入改為 unittest.mock.patch 暫時替換資料函式；第九組驗證七筆資料經真正路由／模板只顯示五筆。第一次 apply_patch 因註解文字不符被拒絕，沒有寫入；重新讀取原文後成功套用。程式尚未抽取函式時先執行測試，前八組通過，第九組因路由沒有使用資料函式而 AssertionError、結束碼 1，為預期的測試先失敗證據。
+
+### 176｜最小重構與通過測試
+
+修改 app.py：新增 get_games() 及繁體中文模擬資料註解，移出原資料清單；首頁改呼叫函式。實作完成後移除測試前置的 create=True，使 patch 必須對應真的函式。未新增 HTTP 請求、套件、CSS 或其他功能。原 test_http_stage0.py 不改。
+
+指令（專案根目錄，由 Codex 命令工具執行）：
+
+```powershell
+Set-Location 'C:\Users\yuten\Desktop\GameGuide'
+.\.venv\Scripts\python.exe -X utf8 tests\test_stage0.py
+.\.venv\Scripts\python.exe -X utf8 tests\test_http_stage0.py
+```
+
+實際結果：10/10 PASS、6/6 HTTP PASS，結束碼 0；HTTP 六個案例皆 200，筆數 0／2／2／1／0／0。測試只證明既有模擬搜尋及函式重構，不能宣稱 Steam 真實來源已通過。七筆 fixture 僅暫存於測試，with 結束後恢復原函式，第十組驗證仍只有原兩筆資料。HTTP 腳本停止自己啟動的子程序。
+
+### 177｜唯讀審查
+
+唯讀代理核對 app.py 與測試差異，確認 home() 使用的全域 get_games 正確被 patch，仍執行真實篩選、切片及模板；退出 with 後可恢復。沒有發現行為退化、測試錯誤或範圍越界。代理沒有修改檔案或執行測試，不把審查當成額外實測。
+
+### 178｜文件、學習與待同步範圍
+
+更新 README.md、PROGRESS.md、CHATGPT_HANDOFF.md、LEARNING.md，保存最新離線狀態、來源證據、失敗、測試與唯一待答題，保留所有歷史。程式修改僅 app.py，測試修改僅 test_stage0.py；不建立正式 commit。原階段 0 的測試與內容可從 cdc2abc 取閱，沒有刪除版本紀錄。
+
+Notion 本次尚未同步；待網路恢復後，把本輪 172～178 依序補至原頁 https://www.notion.so/43694d7b694281009a7af01c34dbdf4b ，沿用學校帳號，不重問帳號。最後一次已確認的成功同步為階段 0 操作 171。不得把本輪待補記當成完成。
+
+## 人工驗收、教學與接續
+
+在 VS Code 整合式 PowerShell 執行上述兩個測試指令，或以 `.\.venv\Scripts\python.exe -X utf8 app.py` 啟動本機 5001，檢查 ha／HADES 兩筆、ii 一筆、minecraft 無結果、空白不顯示結果；頁面仍顯示模擬資料。完成後 Ctrl+C。使用者尚未回報本輪結果。
+
+本輪唯一理解題：在 `all_games = get_games()` 中，get_games() 是回傳遊戲資料，還是啟動 Flask 網站？待回答，未標記已理解。
+
+接續順序：先確認離線重構的人工操作與函式理解；網路可用後補 Notion，繼續來源規範與可行性調查。Steam 完整功能的人工驗收仍未開始，不自動進入 Xbox、比較、YouTube、巴哈姆特、LINE 或部署。
+
+---
+
+# 階段 0 結案歷史（完整保留）
+
 # GameGuide 階段 0 結案紀錄（最新狀態）
 
 更新：2026-12-15（Asia/Taipei）。本節優先於後方歷史摘要；初始化時的「待人工／待教學」保留為當時狀態，不再作為本階段未通過的判定。

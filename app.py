@@ -2,15 +2,21 @@ import flask
 
 app = flask.Flask(__name__)
 
+
+def get_games():
+    # 目前只回傳既有模擬資料；Steam 真實來源仍待確認。
+    return [
+        {"name": "Hades", "price": "NT$ 599"},
+        {"name": "Hades II", "price": "NT$ 899"}
+    ]
+
+
 @app.route("/")
 def home():
     keyword = flask.request.args.get("keyword", "").strip()
     print(keyword)
 
-    all_games = [
-    {"name": "Hades", "price": "NT$ 599"},
-    {"name": "Hades II", "price": "NT$ 899"}
-]
+    all_games = get_games()
 
     game_results = []
 

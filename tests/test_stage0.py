@@ -1,8 +1,8 @@
 """階段 0 的搜尋基線驗證；不連外，也不修改 app.py 的模擬資料。"""
 
-import ast
 from pathlib import Path
 import sys
+from unittest.mock import patch
 
 # 直接執行 tests 內的檔案，也能匯入專案根目錄的 app.py。
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -62,32 +62,19 @@ def run_checks():
     assert "&lt;script&gt;" in html
     print("PASS 08 模板將輸入當文字顯示")
 
-    # all_games 目前在 home() 內，沒有可直接替換的資料函式。
-    # 僅在記憶體中的程式副本換入七筆資料，再測試同一套路由與模板。
-    # AST 是 Python 的程式語法樹；不會把測試資料寫回正式檔案。
-    tree = ast.parse((PROJECT_ROOT / "app.py").read_text(encoding="utf-8-sig"))
+    # 測試只暫時替換資料取得函式，保留真正的篩選、五筆上限及模板。
+    # 若首頁沒有使用資料函式，此案例會失敗；不會寫入正式檔案。
     fixture_games = []
     for number in range(1, 8):
         fixture_games.append({"name": f"Stage0 Fixture {number}", "price": "測試價格"})
-    replacements = 0
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Assign):
-            if any(isinstance(target, ast.Name) and target.id == "all_games"
-                   for target in node.targets):
-                node.value = ast.parse(repr(fixture_games), mode="eval").body
-                replacements += 1
-    assert replacements == 1, "資料結構已變更，請重新檢查測試的資料注入方式"
-    namespace = {"__name__": "app", "__file__": str(PROJECT_ROOT / "app.py")}
-    exec(compile(ast.fix_missing_locations(tree), str(PROJECT_ROOT / "app.py"), "exec"), namespace)
-    fixture_app = namespace["app"]
-    fixture_app.config.update(TESTING=True)
-    fixture_html = search(fixture_app.test_client(), "Stage0 Fixture")
+    with patch("app.get_games", return_value=fixture_games):
+        fixture_html = search(client, "Stage0 Fixture")
     assert fixture_html.count("：測試價格") == 5
     for number in range(1, 6):
         assert f"Stage0 Fixture {number}：測試價格" in fixture_html
     assert "Stage0 Fixture 6：測試價格" not in fixture_html
     assert "Stage0 Fixture 7：測試價格" not in fixture_html
-    print("PASS 09 獨立記憶體副本七筆符合資料，只渲染前五筆")
+    print("PASS 09 從資料函式取得七筆符合資料，只渲染前五筆")
 
     check_results(search(client, "ha"), ["Hades", "Hades II"])
     assert "Stage0 Fixture" not in search(client, "ha")

@@ -1,3 +1,73 @@
+# GameGuide｜最新交接：離線 get_games() 重構驗收結案
+
+日期：2026-12-15（Asia/Taipei）。本節優先，後方離線準備、待答題、階段 0 結案及初始化快照完整保留為歷史。
+
+## 已核實的版本與驗收
+
+階段 0 正式版本確實存在：`cdc2abc282d54dfea2ed45f4b876958c76ad4913`，訊息 `chore: complete GameGuide phase 0 initialization`。ChatGPT 先前標記 hash 待確認，是交接未附資訊；本次已實際由 Git 查證，沒有回溯製造或改寫歷史。
+
+本次離線重構三項關卡全部通過：Codex 本輪重新執行基線 10/10、本機 HTTP 6/6，結束碼皆 0；使用者回報 ha、ii、minecraft 人工操作 3/3；ChatGPT 自訂函式教學完成，get_games() 理解題回答 A 正確，1/1 通過。Notion 已讀取核對，人工 A 與後續理解題 A 是分開取得的兩項證據。原階段 0 的人工 6/6、教學理解 8/8 及補充教學紀錄均保留，不與本次重構混算。
+
+## 實際程式與本次提交範圍
+
+專案 C:\Users\yuten\Desktop\GameGuide；既有 .venv、Python 3.12.10、Flask 3.1.3、port 5001。app.py 的 get_games() 只回傳 Hades／Hades II 兩筆原有模擬資料，home() 透過 all_games = get_games() 取資料，再走原搜尋、五筆上限與模板流程；沒有任何 Steam 真實查詢。
+
+上一輪已驗收的差異為 app.py 函式抽取、test_stage0.py 使用 patch 隔離資料並保留真路由／模板、README 與三份紀錄文件。本輪不改程式，只更新 LEARNING、PROGRESS、HANDOFF 的結案結果。獨立提交共六檔：app.py、tests/test_stage0.py、README.md、LEARNING.md、PROGRESS.md、CHATGPT_HANDOFF.md。敏感格式、忽略規則與範圍審查未發現阻擋問題；沒有環境或快取被追蹤。
+
+本次提交訊息為 `refactor: extract game data retrieval function`，保存於階段 0 正式版本之後。使用先前已確認的提交身分作單次參數，不更動永久設定。本文隨重構提交保存，不預填自身 hash；實際 hash、父提交及最終工作目錄狀態見 Codex 最終回報、`git log -2` 及 Notion 提交後回執。
+
+實際重測由 Codex 命令工具執行，非 VS Code 終端機操作；可在 VS Code 整合式 PowerShell 重現：
+
+```powershell
+Set-Location 'C:\Users\yuten\Desktop\GameGuide'
+.\.venv\Scripts\python.exe -X utf8 tests\test_stage0.py
+.\.venv\Scripts\python.exe -X utf8 tests\test_http_stage0.py
+```
+
+結果 10/10、6/6 通過；HTTP 六例皆 200，測試關閉自建伺服器。七筆上限測試資料只在測試作用範圍內替換資料函式，恢復後仍是原兩筆，沒有污染頁面。
+
+## Notion 與停止位置
+
+Notion 本輪已恢復可讀，ChatGPT 確實補記了開發摘要、人工驗收與函式理解。先前 172～178 的詳細操作原文並未完整同步，本次依 PROGRESS 原文補記並保留其當時狀態，再追加本輪操作；同步回執與範圍見 PROGRESS.md。原頁與學校帳號沿用，不重問帳號。
+
+本次僅辦理離線重構的驗收結案與版本保存；Steam 真實來源、存取規範及網路限制仍待處理。已通過的函式題不再重問，也不重新訪談 Q1～Q11。本次提交完成後停止，等待使用者指示；不得提前串接 Steam、更換來源、推送遠端或進入其他功能。
+
+---
+
+# 離線準備交接歷史（完整保留）
+
+# GameGuide｜最新交接：Steam 階段離線準備
+
+日期：2026-12-15。本節優先；下方階段 0 結案與初始化快照完整保留為歷史。
+
+使用者已同意進入 Steam 價格查詢，不重問 Q1～Q11；但之後確認學校網路封鎖並要求「先操作其他項目」。Codex 因此只完成同階段的離線資料函式抽取，不開其他主要功能、不更換來源。Steam 真實查詢尚未實作或驗證，不能標成完整功能已完成或已到 Steam 人工驗收。
+
+實際變更：app.py 新增 get_games()，回傳原 Hades／Hades II 兩筆明示模擬資料；home() 以 all_games = get_games() 取得清單，其餘 strip、lower／in、append、[:5]、Jinja2 與 port 5001 保留。頁面仍標示模擬資料。測試 test_stage0.py 改用 unittest.mock.patch 暫時替換資料函式，七筆資料只存在測試，退出 with 後恢復原函式；原 HTTP 腳本未改。沒有新增套件、HTTP 請求、圖片功能、CSS 或其他外部來源。
+
+測試：先改資料邊界案例，舊程式的第九組因未使用函式而 AssertionError，結束碼 1；抽取函式後，基線 10/10 PASS，原本機 HTTP 6/6 HTTP PASS、六例皆 200，結束碼皆 0。這是模擬搜尋重構驗證，不是真實 Steam 搜尋與售價實測。唯讀審查未發現範圍或行為問題。
+
+來源調查：robots 未禁止搜尋頁不能當作授權；[Steam 訂戶協議 4.C](https://store.steampowered.com/subscriber_agreement/#4) 限制自動化互動，商店資料存取許可範圍仍須釐清。[官方 IStoreService/GetAppList](https://partner.steamgames.com/doc/webapi/IStoreService) 要求 key，該方法文件未列出關鍵字搜尋或實際 TWD 售價；沒有據此斷言所有官方 API 均不可用。未選定第三方來源，也未索取金鑰。恢復網路後先完成規範與來源可行性，不直接上爬蟲；若更換來源依 Q5 先說明再取得同意。
+
+失敗與調整：網頁工具部分請求無回應；Requests 讀官方規範頁仍 WinError 10053／DNS 失敗；瀏覽器 ERR_NAME_NOT_RESOLVED；Notion fetch 傳輸失敗。使用者確認學網會擋後，停止額外連外與同步重試；沒有繞過驗證、代理或網路限制。修改測試前第一次 apply_patch 因原文不符失敗，重讀後修正，無覆寫既有檔案。
+
+文件更新 README、PROGRESS、LEARNING 與本檔。Notion 本輪未同步；操作 172～178 完整存於 PROGRESS.md，待網路恢復後補到原頁；先前已確認成功的同步止於操作 171。沿用已選學校帳號，不重問。Git 保留 cdc2abc282d54dfea2ed45f4b876958c76ad4913，這輪變更未暫存、未提交或推送。階段 0 人工 6/6、教學理解 8/8 及補教歷程仍維持通過。
+
+VS Code 整合式 PowerShell 重現（原路徑 C:\Users\yuten\Desktop\GameGuide）：
+
+```powershell
+Set-Location 'C:\Users\yuten\Desktop\GameGuide'
+.\.venv\Scripts\python.exe -X utf8 tests\test_stage0.py
+.\.venv\Scripts\python.exe -X utf8 tests\test_http_stage0.py
+```
+
+人工驗收可啟動 `.\.venv\Scripts\python.exe -X utf8 app.py`，瀏覽本機 5001，檢查模擬搜尋 ha／HADES 兩筆、ii 一筆、minecraft 提示、空白隱藏；最後 Ctrl+C。目前尚未取得本輪操作回報。
+
+本輪唯一理解題（待回答）：在 `all_games = get_games()` 中，get_games() 是回傳遊戲資料，還是啟動 Flask 網站？提問後等待回答；不把基線通過當成理解通過。離線準備驗收後，待網路恢復才接續原 Steam 來源調查；不進入 Xbox 等其他主要功能。
+
+---
+
+# 階段 0 結案交接歷史（完整保留）
+
 # GameGuide｜階段 0 結案交接（最新）
 
 日期：2026-12-15（Asia/Taipei）。本節優先，後方初始化時的待驗收、待答題與舊交接快照皆完整保留為歷史。採 AI 協作 V1.0，Q1～Q11 不重新訪談；本次只辦結案，不自動進入下一主要功能。
