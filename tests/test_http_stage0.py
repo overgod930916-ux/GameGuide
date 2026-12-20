@@ -1,6 +1,7 @@
-"""實際啟動 app.py 並測試本機 HTTP；只停止本測試建立的子程序。"""
+"""實際啟動 app.py 並測試本機 HTTP（首頁、空白查詢、靜態 CSS）；只停止本測試建立的子程序。"""
 
 from http.client import HTTPConnection
+import os
 from pathlib import Path
 import socket
 import subprocess
@@ -15,6 +16,10 @@ def run_checks():
     with socket.socket() as port_check:
         port_check.bind(("127.0.0.1", 5001))
 
+    # 回歸測試不繼承真實金鑰也不載入本機 .env，避免意外連外或消耗 API 額度。
+    test_environment = os.environ.copy()
+    test_environment.pop("YOUTUBE_API_KEY", None)
+    test_environment["GAMEGUIDE_SKIP_DOTENV"] = "1"
     process = subprocess.Popen(
         [sys.executable, "-X", "utf8", "app.py"],
         cwd=project_root,
@@ -22,10 +27,11 @@ def run_checks():
         stderr=subprocess.STDOUT,
         text=True,
         encoding="utf-8",
+        env=test_environment,
     )
     try:
         ready = False
-        for attempt in range(30):
+        for _ in range(30):
             if process.poll() is not None:
                 break
             with socket.socket() as connection:
@@ -36,24 +42,26 @@ def run_checks():
             time.sleep(0.1)
         assert ready, "伺服器未就緒；請查看下方啟動輸出"
 
-        cases = [(None, 0), ("ha", 2), ("HADES", 2), ("ii", 1), ("minecraft", 0), ("   ", 0)]
-        for keyword, expected in cases:
-            path = "/" if keyword is None else "/?" + urlencode({"keyword": keyword})
-            connection = HTTPConnection("127.0.0.1", 5001, timeout=3)
+        # 測試不需要外部網路的路由（首頁、空白輸入、靜態樣式表）。
+        checks = [
+            ("/", "GameGuide 遊戲指南"),
+            ("/?" + urlencode({"keyword": "   "}), "GameGuide 遊戲指南"),
+            ("/static/style.css", ".site-header"),
+        ]
+        for path, expected_text in checks:
+            connection = HTTPConnection("127.0.0.1", 5001, timeout=5)
             try:
                 connection.request("GET", path)
                 response = connection.getresponse()
-                html = response.read().decode("utf-8")
-                assert response.status == 200
-                assert html.count("：NT$ ") == expected
-                if keyword == "minecraft":
-                    assert "查無符合的遊戲，請嘗試其他關鍵字。" in html
-                if keyword is None or not keyword.strip():
-                    assert "搜尋結果（模擬資料）" not in html
-                print(f"HTTP PASS keyword={keyword!r} status={response.status} rows={expected}")
+                body = response.read().decode("utf-8")
+                assert response.status == 200, f"{path} returned {response.status}"
+                assert expected_text in body
+                if path != "/static/style.css":
+                    assert "同版本新台幣價格比較" not in body
+                print(f"HTTP PASS path={path!r} status={response.status}")
             finally:
                 connection.close()
-        print("6/6 HTTP PASS")
+        print("3/3 HTTP PASS")
     finally:
         if process.poll() is None:
             process.terminate()

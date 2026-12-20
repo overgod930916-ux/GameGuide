@@ -1,3 +1,70 @@
+# GameGuide 最新學習狀態：完整功能版（待統一教學與測驗）
+
+更新：2026-12-20（Asia/Taipei）。使用者已通過 YouTube 無金鑰人工驗收 T01～T04，並明確要求「先不要教我，全部做完再教我」。目前所有網站核心程式已完成，**以下新觀念皆為「待教學、待理解確認」，均不可標記為已理解**。原階段 0（8/8）與離線 `get_games()`（1/1）已通過紀錄完整保留於後方。
+
+## 待統一教學與測驗清單（依序一題一題進行）
+
+1. **來源失敗隔離與多回傳值**：`videos, error = get_youtube_videos(keyword)` 與四個來源各自獨立顯示（含先前保留的 YouTube 理解題）。
+2. **環境變數與金鑰保護**：`os.environ.get("YOUTUBE_API_KEY", "")`、為何用 Header 不放網址、為何不寫進程式碼或 Git。
+3. **HTTP 請求與官方／商店 JSON API**：`requests.get()`、`params`、`headers`、`timeout`、HTTP 狀態碼與 `.json()` 字典／串列解析（涵蓋 Steam、Xbox 與 YouTube）。
+4. **資料清洗與防呆邏輯**：分轉元（`final / 100`）、排除重複（`set`）、排除訂閱制 0 元（`RemediationRequired`）、嚴格區分「免費遊玩」與「查無價格」。
+5. **資料分析（同版本價差比較）**：`normalize_game_name()`、`extract_edition()`、`compare_prices()` 如何確保只比較相同遊戲與版本並計算價差。
+6. **真正的網頁爬蟲與 HTML 解析**：`robots.txt` 檢查、`BeautifulSoup(html, "html.parser")`、`select()`／`select_one()` 如何從巴哈姆特 HTML 擷取標題、哈啦板與連結，以及「API 串接 vs 網頁爬蟲」的差別。
+7. **前端模板安全與手機友善 CSS**：Jinja2 自動跳脫（防 XSS）、`<details>` 搭配 `youtube-nocookie.com` 嵌入播放、CSS Grid 與 `@media` 響應式版面。
+8. **自動化測試觀念**：離線模擬測試（`unittest.mock.patch`）vs 本機 HTTP 測試 vs 真實來源檢查腳本的差別。
+9. **LINE 聊天機器人與公開部署**：Webhook（`POST /callback`）、HMAC-SHA256 簽章驗證（`X-Line-Signature`）、Reply API vs Push API 免費差異、四來源平行查詢（`ThreadPoolExecutor`）與 Render 雲端環境變數部署。
+
+---
+
+# GameGuide 最新學習：YouTube 官方 API 搜尋 MVP
+
+日期：2026-12-15。使用者暫緩 Steam，授權先開發 YouTube。以下是本輪提供的程式碼教學與待學內容，**不是使用者已理解的紀錄**；原階段 0 的 8/8、補教歷程及 get_games() 1/1 仍維持已通過並保留於後方。
+
+## 檔案與資料流程
+
+- app.py：新增 get_youtube_videos(keyword)，用 Requests 呼叫官方 API，回傳影片清單與錯誤提示；home() 保留原遊戲搜尋，再獨立取得影片結果。
+- templates/index.html：原模擬遊戲區塊保留，新增 YouTube 的標題、連結、錯誤與無結果提示；來源與隱私說明清楚分開。
+- requirements.txt：增列既有 Requests 直接依賴，沒有安裝新框架。
+- tests/test_youtube.py：模擬 HTTP 回應，實際執行解析與模板；兩套原測試清空測試 key，避免意外連外。check_youtube_live.py 另用於有 key 時的一次真實請求，沒有 key 會 SKIP。
+
+資料流程：表單 keyword → 原遊戲搜尋 → get_youtube_videos(keyword) → 檢查空白／環境變數 → 官方 search.list → JSON → 影片清單與錯誤提示 → Jinja2 的獨立來源區塊。API 失敗只產生 YouTube 提示，保留已算好的遊戲結果。
+
+## 重要語法與概念（已說明、待確認）
+
+```python
+api_key = os.environ.get("YOUTUBE_API_KEY", "").strip()
+if not api_key:
+    return [], "YouTube 查詢尚未設定，遊戲搜尋仍可使用。"
+```
+
+os.environ 是程式啟動環境中的設定；金鑰像服務通行證，由後端使用，不交給 HTML。這裡 get() 找不到設定就給空字串，先回傳提示，不發請求。README 提供不回顯的本機輸入，不需要把真實值寫成程式碼。
+
+```python
+youtube_videos, youtube_error = get_youtube_videos(keyword)
+```
+
+一個函式回傳兩項結果，左側分別接收影片清單與錯誤文字。像分別向遊戲櫃台與影片櫃台問資料，影片櫃台暫停服務，不會收走遊戲櫃台已給你的清單。
+
+Requests 的 params 負責編碼搜尋參數；type=video 限定影片、maxResults=5 請求最多五筆，程式也在解析後限制五筆。使用「關鍵字 遊戲攻略」由 YouTube 排相關性，不在本機硬寫遊戲名。Header 傳送 key，timeout 限制等待時間，不跟隨轉址避免憑證轉送。
+
+try／except 將連線與逾時轉為固定提示；HTTP 狀態與 API reason 另判斷額度或請求錯誤。回應格式錯誤不能當成正常零結果。set 用影片 ID 去重；for 解析結果，len() 與 break 限制數量；html.unescape 還原標題字元，Jinja2 仍負責安全跳脫，不使用 safe。
+
+## 測試與學習界線
+
+新功能先在舊首頁缺少影片標題時失敗，再完成實作。現有證據為 YouTube 離線 15/15、原搜尋 10/10、本機 HTTP 6/6；真實 API 因未設定 key 為 LIVE SKIP，不能記通過，也不能用假影片當真實內容。API 串接是透過官方資料介面取得 JSON，這次沒有網頁爬蟲或 HTML 解析；原爬蟲課程需求仍保留。
+
+尚待學習確認：環境變數、HTTP 參數與 Header、JSON 字典／串列解析、例外處理、來源失敗隔離、離線 mock 與真實測試的差別。不得只憑本輪說明或自動測試推定全部已理解。
+
+## 本輪唯一理解題
+
+如果 YouTube API 查詢失敗，原本的遊戲搜尋結果應該一起消失，還是繼續顯示？
+
+狀態：待回答。人工驗收與 ChatGPT 完整教學尚待完成，不建立正式功能 Commit，不自動進入下一功能。回覆此題後只更新其涵蓋的理解範圍；其餘概念仍須教學確認。
+
+---
+
+# 已完成的離線重構學習歷史（完整保留）
+
 # GameGuide 最新學習：離線 get_games() 重構驗收完成
 
 日期：2026-12-15（Asia/Taipei）。本節為最新學習結果；後方的待答題、離線調查、階段 0 補教與測驗歷程完整保留為歷史。

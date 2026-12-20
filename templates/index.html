@@ -1,32 +1,261 @@
 <!DOCTYPE html>
-<!-- 之後在這裡逐步建立網頁內容，目前只保留檔案。 -->
-
+<!-- GameGuide 遊戲指南：整合 Steam、Xbox 新台幣比價、YouTube 影片與巴哈姆特攻略。 -->
 <html lang="zh-Hant">
-    <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>GameGuide 遊戲指南</title>
-    </head>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% if keyword %}{{ keyword }} - {% endif %}GameGuide 遊戲指南</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <header class="site-header">
+        <div class="container">
+            <div class="brand">
+                <a href="{{ url_for('home') }}" class="brand-title">GameGuide 遊戲指南</a>
+                <p class="brand-subtitle">一站查詢 Steam・Xbox 新台幣價格比較、YouTube 攻略影片與巴哈姆特精華文章</p>
+            </div>
 
-    <body>
-        <h1>GameGuide 遊戲指南</h1>
+            <form class="search-form" method="get" action="{{ url_for('home') }}">
+                <label class="sr-only" for="keyword-input">搜尋遊戲名稱</label>
+                <input
+                    id="keyword-input"
+                    class="search-input"
+                    type="text"
+                    name="keyword"
+                    value="{{ keyword }}"
+                    placeholder="輸入中英文遊戲名稱、部分名稱或系列（例如：Hades、黑神話、Minecraft）"
+                    autocomplete="off"
+                >
+                <button class="search-btn" type="submit">搜尋</button>
+            </form>
 
-        <form>
-            <input type="text" name="keyword" placeholder="請輸入遊戲名稱">
-            <button type="submit">搜尋</button>
-        </form>
+            <div class="quick-tags" aria-label="熱門搜尋範例">
+                <span>試試搜尋：</span>
+                <a href="{{ url_for('home', keyword='Hades') }}">Hades</a>
+                <a href="{{ url_for('home', keyword='黑神話') }}">黑神話</a>
+                <a href="{{ url_for('home', keyword='Minecraft') }}">Minecraft</a>
+                <a href="{{ url_for('home', keyword='Elden Ring') }}">Elden Ring</a>
+            </div>
+        </div>
+    </header>
 
-        <p>搜尋關鍵字：{{ keyword }}</p>
-{% if keyword %}
+    <main class="container main-content">
+        {% if not keyword %}
+            <section class="intro-grid" aria-label="功能介紹">
+                <article class="intro-card">
+                    <h2>Steam &amp; Xbox 價格比較</h2>
+                    <p>即時查詢台灣商店新台幣售價，只在相同遊戲與相同版本且皆有價格時計算價差並標示較便宜平台。</p>
+                </article>
+                <article class="intro-card">
+                    <h2>YouTube 攻略影片</h2>
+                    <p>透過官方 YouTube Data API 優先搜尋遊戲攻略，提供縮圖、原標題連結與頁面內嵌入播放。</p>
+                </article>
+                <article class="intro-card">
+                    <h2>巴哈姆特攻略文章</h2>
+                    <p>透過網頁爬蟲即時解析巴哈姆特精華區公開頁面，優先整理攻略、心得與新手教學文章。</p>
+                </article>
+            </section>
+        {% else %}
+            <p class="search-summary">目前搜尋關鍵字：<strong>{{ keyword }}</strong></p>
 
-    <h2>搜尋結果（模擬資料）</h2>
+            <!-- 價格比較與分析區 -->
+            <section class="panel compare-panel" aria-labelledby="compare-heading">
+                <div class="panel-header">
+                    <h2 id="compare-heading">同版本新台幣價格比較</h2>
+                    <span class="badge badge-info">僅比較相同遊戲與版本</span>
+                </div>
 
-    {% for game in game_results %}
-        <p>{{ game["name"] }}：{{ game["price"] }}</p>
-    {% else %}
-        <p>查無符合的遊戲，請嘗試其他關鍵字。</p>
-    {% endfor %}
+                {% if comparisons %}
+                    <div class="compare-list">
+                        {% for item in comparisons %}
+                            <article class="compare-card">
+                                <div class="compare-title-row">
+                                    <h3>{{ item["name"] }}</h3>
+                                    <span class="edition-tag">{{ item["edition"] }}</span>
+                                </div>
+                                <div class="compare-prices">
+                                    <div class="price-box">
+                                        <span class="platform-label platform-steam">Steam</span>
+                                        <span class="price-value">{{ item["steam_price_text"] }}</span>
+                                    </div>
+                                    <div class="price-box">
+                                        <span class="platform-label platform-xbox">Xbox</span>
+                                        <span class="price-value">{{ item["xbox_price_text"] }}</span>
+                                    </div>
+                                </div>
+                                <p class="compare-winner {% if item['cheaper_platform'] == 'Steam' %}winner-steam{% elif item['cheaper_platform'] == 'Xbox' %}winner-xbox{% else %}winner-tie{% endif %}">
+                                    {{ item["summary"] }}
+                                </p>
+                            </article>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="empty-note">目前未找到同時於 Steam 與 Xbox 販售且版本與價格皆齊全的相同遊戲，依規範不強制比較。</p>
+                {% endif %}
+            </section>
 
-{% endif %}
-    </body>
+            <!-- Steam 與 Xbox 雙欄商品區 -->
+            <div class="store-grid">
+                <section class="panel" aria-labelledby="steam-heading">
+                    <div class="panel-header">
+                        <h2 id="steam-heading">Steam 台灣商店</h2>
+                        <span class="badge badge-steam">新台幣</span>
+                    </div>
+
+                    {% if steam_error %}
+                        <p class="status-error" role="status">{{ steam_error }}</p>
+                    {% elif steam_games %}
+                        <ul class="game-list">
+                            {% for game in steam_games %}
+                                <li class="game-card">
+                                    {% if game["image"] %}
+                                        <img class="game-thumb" src="{{ game['image'] }}" alt="{{ game['name'] }} 封面圖" loading="lazy">
+                                    {% else %}
+                                        <div class="game-thumb game-thumb-empty">無圖片</div>
+                                    {% endif %}
+                                    <div class="game-info">
+                                        <h3 class="game-name">{{ game["name"] }}</h3>
+                                        <div class="game-meta">
+                                            <span class="edition-tag">{{ game["edition"] }}</span>
+                                            <span class="game-price {% if game['price_twd'] is none %}price-missing{% elif game['price_twd'] == 0 %}price-free{% endif %}">
+                                                {{ game["price_text"] }}
+                                            </span>
+                                            {% if game["original_price_twd"] %}
+                                                <span class="price-original">NT$ {{ "{:,}".format(game["original_price_twd"]) }}</span>
+                                            {% endif %}
+                                        </div>
+                                        <a class="store-link" href="{{ game['url'] }}" target="_blank" rel="noopener noreferrer">前往 Steam 商店 ↗</a>
+                                    </div>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    {% else %}
+                        <p class="empty-note">Steam 查無符合的遊戲，請嘗試其他關鍵字。</p>
+                    {% endif %}
+                </section>
+
+                <section class="panel" aria-labelledby="xbox-heading">
+                    <div class="panel-header">
+                        <h2 id="xbox-heading">Xbox 台灣商店</h2>
+                        <span class="badge badge-xbox">新台幣</span>
+                    </div>
+
+                    {% if xbox_error %}
+                        <p class="status-error" role="status">{{ xbox_error }}</p>
+                    {% elif xbox_games %}
+                        <ul class="game-list">
+                            {% for game in xbox_games %}
+                                <li class="game-card">
+                                    {% if game["image"] %}
+                                        <img class="game-thumb" src="{{ game['image'] }}" alt="{{ game['name'] }} 封面圖" loading="lazy">
+                                    {% else %}
+                                        <div class="game-thumb game-thumb-empty">無圖片</div>
+                                    {% endif %}
+                                    <div class="game-info">
+                                        <h3 class="game-name">{{ game["name"] }}</h3>
+                                        <div class="game-meta">
+                                            <span class="edition-tag">{{ game["edition"] }}</span>
+                                            <span class="game-price {% if game['price_twd'] is none %}price-missing{% elif game['price_twd'] == 0 %}price-free{% endif %}">
+                                                {{ game["price_text"] }}
+                                            </span>
+                                            {% if game["original_price_twd"] %}
+                                                <span class="price-original">NT$ {{ "{:,}".format(game["original_price_twd"]) }}</span>
+                                            {% endif %}
+                                        </div>
+                                        <a class="store-link" href="{{ game['url'] }}" target="_blank" rel="noopener noreferrer">前往 Xbox 商店 ↗</a>
+                                    </div>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    {% else %}
+                        <p class="empty-note">Xbox 查無符合的遊戲，請嘗試其他關鍵字。</p>
+                    {% endif %}
+                </section>
+            </div>
+
+            <!-- YouTube 遊戲影片區 -->
+            <section class="panel" aria-labelledby="youtube-heading">
+                <div class="panel-header">
+                    <h2 id="youtube-heading">YouTube 遊戲影片</h2>
+                    <span class="badge badge-youtube">優先攻略</span>
+                </div>
+
+                {% if youtube_error %}
+                    <p class="status-error" role="status">{{ youtube_error }}</p>
+                {% elif youtube_videos %}
+                    <div class="video-grid">
+                        {% for video in youtube_videos %}
+                            <article class="video-card">
+                                <a class="video-thumb-link" href="{{ video['url'] }}" target="_blank" rel="noopener noreferrer">
+                                    <img class="video-thumb" src="{{ video['thumbnail'] }}" alt="{{ video['title'] }} 影片縮圖" loading="lazy">
+                                </a>
+                                <div class="video-body">
+                                    <h3 class="video-title">
+                                        <a href="{{ video['url'] }}" target="_blank" rel="noopener noreferrer">{{ video["title"] }}</a>
+                                    </h3>
+                                    <details class="embed-toggle">
+                                        <summary>▶ 在頁面內嵌入播放</summary>
+                                        <div class="video-embed">
+                                            <iframe
+                                                src="{{ video['embed_url'] }}"
+                                                title="{{ video['title'] }}"
+                                                loading="lazy"
+                                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                                                allowfullscreen
+                                            ></iframe>
+                                        </div>
+                                    </details>
+                                </div>
+                            </article>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="empty-note">查無相關 YouTube 影片，請嘗試其他關鍵字。</p>
+                {% endif %}
+            </section>
+
+            <!-- 巴哈姆特攻略文章區 -->
+            <section class="panel" aria-labelledby="bahamut-heading">
+                <div class="panel-header">
+                    <h2 id="bahamut-heading">巴哈姆特攻略與心得</h2>
+                    <span class="badge badge-baha">網頁爬蟲</span>
+                </div>
+
+                {% if bahamut_error %}
+                    <p class="status-error" role="status">{{ bahamut_error }}</p>
+                {% elif bahamut_articles %}
+                    <ul class="article-list">
+                        {% for article in bahamut_articles %}
+                            <li class="article-item">
+                                <a class="article-link" href="{{ article['url'] }}" target="_blank" rel="noopener noreferrer">
+                                    <span class="article-title">{{ article["title"] }}</span>
+                                    {% if article["board"] %}
+                                        <span class="board-tag">{{ article["board"] }}</span>
+                                    {% endif %}
+                                </a>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <p class="empty-note">巴哈姆特查無相關攻略文章，請嘗試其他關鍵字。</p>
+                {% endif %}
+            </section>
+        {% endif %}
+    </main>
+
+    <footer class="site-footer">
+        <div class="container">
+            <p>
+                資料來源：Steam 台灣商店、Xbox / Microsoft 台灣商店、YouTube Data API、巴哈姆特精華區公開搜尋頁。
+                各平台價格以官方商店結帳頁為準；查無價格不會視為免費。
+            </p>
+            <p>
+                有設定影片服務時，搜尋關鍵字會傳送給 YouTube 處理。本版不另存影片結果；本機開發伺服器會顯示搜尋存取紀錄。
+                使用影片服務請參閱
+                <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer">YouTube 服務條款</a>、
+                <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google 隱私權政策</a>。
+            </p>
+        </div>
+    </footer>
+</body>
 </html>

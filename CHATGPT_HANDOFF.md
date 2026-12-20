@@ -1,3 +1,137 @@
+# GameGuide｜2026-12-20 完整網站功能版現況（Antigravity 更新）
+
+日期：2026-12-20（Asia/Taipei）。使用者通過 YouTube 無金鑰驗收 T01～T04 後，明確要求「整個專題由 AI 盡量連續做完，最後再一起驗收和教學」。Antigravity 已完成以下全部本機開發與測試，**尚未建立正式 Git Commit，正等待使用者完整驗收與開始總教學**：
+
+- **已完成實作與驗證**：Steam 新台幣價格查詢（區分免費與查無價格）、Xbox 新台幣價格查詢（排除訂閱 0 元、去重與過濾無關項目）、同款同版本新台幣價差比較、YouTube 縮圖與 `youtube-nocookie.com` 嵌入播放、巴哈姆特精華區真正的 `BeautifulSoup` HTML 網頁爬蟲、本機 `.env` 自動載入、手機友善 RWD CSS 介面、**LINE 官方聊天機器人（`POST /callback` 純文字整理回覆＋HMAC 驗簽＋`/health`）與 [render.yaml](render.yaml) 免費部署設定**。
+- **自動化測試**：`pip check` 正常、基礎回歸 `5/5`、YouTube 離線 `15/15`、完整功能離線 `6/6`、LINE 機器人離線 `7/7` 均通過；真實來源腳本 [check_live_sources.py](tests/check_live_sources.py) 已實測通過 Steam、Xbox、價差比較與巴哈姆特，使用者亦已自行完成本機 YouTube API Key 啟用。
+- **待使用者完成**：瀏覽器完整人工驗收（含自行於本機不回顯設定 `YOUTUBE_API_KEY` 驗證真實影片與嵌入）、[LEARNING.md](LEARNING.md) 所列 8 大觀念的一題一題總教學與理解確認、確認無誤後建立本機 Git 正式版本，以及依 [README.md](README.md) 使用本人帳號完成公開 HTTPS 部署與 LINE 圖文選單連結。
+
+---
+
+# GameGuide｜2026-12-20 移交 Antigravity
+
+請先看 [Antigravity 接手文件](ANTIGRAVITY_HANDOFF.md) 與 [本機紀錄 196 起](PROGRESS.md)。沿用原資料夾及未提交變更。自動檢查通過，仍等本人回報 YouTube 無金鑰 T01～T04，未驗證真實 API 或理解程度。下方分工為移交前的紀錄。
+
+---
+
+# GameGuide 遊戲指南｜需求、協作與教學總覽
+
+2026-12-16 更新 · **目前等你回報 YouTube 無金鑰驗收 T01～T04。** Steam 暫緩。下方保留各輪原始交接，較早的「待驗收」請對照本節的版本紀錄。
+
+## 先從這裡接續
+
+在 VS Code 的 PowerShell 終端機，使用未設定 `YOUTUBE_API_KEY` 的工作階段。若已有設定，請另用未載入金鑰的終端機做這組測試。金鑰只留在本機。
+
+```powershell
+Set-Location 'C:\Users\yuten\Desktop\GameGuide'
+.\.venv\Scripts\python.exe -X utf8 app.py
+```
+
+開啟 [本機首頁](http://127.0.0.1:5001/)，依序觀察遊戲和影片兩區。完成後可按 Ctrl+C 停止網站。
+
+| 案例 | 輸入 | 遊戲區預期畫面 | YouTube 區預期畫面 |
+|---|---|---|---|
+| T01 | 空白 | 不顯示結果區 | 不顯示影片清單 |
+| T02 | `ha` | Hades、Hades II，共兩筆模擬資料 | 顯示「YouTube 查詢尚未設定，遊戲搜尋仍可使用。」 |
+| T03 | `ii` | 只有 Hades II | 同 T02，遊戲照常顯示 |
+| T04 | `minecraft` | 查無符合的遊戲，頁面正常 | 同 T02，不顯示假影片 |
+
+**回報格式**　A 全部符合／B 部分失敗（附編號與實際畫面）／C 無法啟動（附去除敏感資訊的錯誤訊息）。目前尚未取得本輪答案。先處理異常，再開始教學。這四項只能確認畫面行為。
+
+## 網站要解決的問題
+
+玩家輸入部分遊戲名稱，就能在同一頁找價格、教學影片和攻略。每個來源各自最多五筆，不足時照實顯示。優先採來源的相關性排序，排除重複與明顯無關結果。單一來源失敗時，其餘區塊仍可使用。
+
+| 功能 | 已做與限制 | 目標 |
+|---|---|---|
+| 遊戲搜尋 | 目前只搜尋兩筆模擬資料，可忽略大小寫、去除首尾空白、比對部分名稱 | 支援中英文、系列與類型，依來源能力擴充。尚無錯字容忍功能 |
+| Steam、Xbox | Steam 暫緩，Xbox 尚未接入。畫面價格均為模擬值 | 各列名稱、圖片、新台幣價格與商店連結。限同款同版本且雙方都有價格才算價差、標示較便宜平台。缺價不可當免費 |
+| YouTube | 已寫好官方 API 搜尋、標題與連結，真實影片待驗證 | 目前查「關鍵字＋遊戲攻略」，後續再補介紹、新手教學、縮圖及嵌入 |
+| 巴哈姆特 | 尚未實作 | 確認允許存取後，從網頁 HTML 擷取攻略、心得與新手教學的標題及連結 |
+| LINE 與公開版 | 待網站完成 | 手機友善、HTTPS，LINE 官方帳號用圖文選單連到網站。首版不做聊天查詢 |
+
+專題須保留真正的網頁爬蟲。YouTube 透過 HTTP 取得官方 API 的 JSON。爬蟲則要取得允許讀取的網頁並解析 HTML。去重、整理價格是資料清洗，同版本價差比較才是這裡要做的資料分析。
+
+## 每輪如何分工
+
+1. **你和 ChatGPT** 選一個功能，寫出想看到的結果、測試案例及本輪不做的項目。沿用 [AGENTS.md](AGENTS.md) 的 Q1～Q11，不重問已決定事項。
+2. **Codex** 先核對檔案，說明計畫，再實作、測試與除錯。交接列出修改檔、完整指令、實際結果、失敗及限制。涉及換來源、重大架構、收費或可能破壞成果時，先由你決定。
+3. **你** 在 VS Code 和瀏覽器親自驗收。畫面不符時，把案例、預期與實際差異交回 Codex，修正後再驗。
+4. **ChatGPT** 依實際程式解釋檔案、函式、資料流與排錯，每次一個觀念、一題，等你回答。答錯就換例子重講，未回答保留待確認。
+5. **Codex** 核對 AI 實測、你的人工驗收、教學與理解測驗三項證據，齊全後才建立本機 Git 正式版本，更新文件和 [Notion 操作紀錄](https://www.notion.so/43694d7b694281009a7af01c34dbdf4b)。等待你同意後再換功能，不推送遠端。
+
+**Gemini 的角色待確認。** 未取得〈整理Gemini與codex協作流程〉完整原文。可核實的是上述 ChatGPT、Codex 與使用者分工。若日後希望 Gemini 參與，可請它用同一份驗收表核對漏測情況，將意見交給你決定。這是本次建議，未列為必要步驟。
+
+## 版本與教學進度
+
+| 階段 | 可核對的證據 | 狀態 |
+|---|---|---|
+| 階段 0 | 人工 6/6、理解 8/8 | 已結案，`cdc2abc` |
+| 離線 `get_games()` | 人工 3/3、理解 1/1。已確認函式負責回傳遊戲資料 | 已結案，`79fed8e`，目前 HEAD |
+| YouTube 基本版 | 12/15 紀錄為原搜尋 10/10、影片離線 15/15、本機 HTTP 6/6。當時缺金鑰，真實請求跳過（LIVE SKIP） | 尚未正式提交。舊版的人工測試和理解成績不沿用到本輪 |
+
+**程式怎麼走**　以 `ha` 為例，[app.py](app.py) 的 `home()` 取得關鍵字，用 `get_games()` 的資料篩出兩款遊戲，取前五筆。接著 `get_youtube_videos(keyword)` 分別回傳影片清單和錯誤文字。[index.html](templates/index.html) 用不同變數顯示兩區，缺金鑰時仍能看到遊戲。
+
+**驗收後的教學順序**　從兩個區塊為何能分開運作開始，再學環境變數、HTTP 參數與 Header、JSON 字典與串列、例外處理、離線模擬與真實請求的差別。首題已保留在 [LEARNING.md](LEARNING.md)，尚未作答。之後依 [README.md](README.md) 在本機設定金鑰並執行真實檢查，親自核對影片相關性、數量和連結。不得把金鑰貼到對話、程式、Git 或 Notion。
+
+### 可直接貼到下一段對話
+
+> 請接續 GameGuide 的 YouTube 基本版。先看這份總覽與 [PROGRESS.md](PROGRESS.md) 最新紀錄。我這次的 T01～T04 回報是【待填】。若未回報，先停在人工驗收。若有異常，只處理該案例。通過後依現有程式一題一題教我，等待我回答。真實 API 尚待驗證，先別提交或開發其他功能。
+
+### 來源與查閱方式
+
+- [遊戲比價攻略網站](https://chatgpt.com/c/6b1f3456-5eb4-83e8-a3ba-9b74a7b2d24b) 提供專題需求與邊做邊學的目標。
+- 〈整理Gemini與codex協作流程〉的分工部分依可查到的協作討論、V1.0 規範與交接紀錄重建，未取得的細節保留待確認。
+- [GameGuide｜接續教學](https://chatgpt.com/c/6b1f40eb-90f8-83ee-a4af-e931f193a566) 提供 T01～T04 與教學順序。實作狀態另比對程式、Git、進度及學習紀錄。
+
+---
+
+# GameGuide｜最新交接：YouTube 遊戲影片查詢 MVP
+
+日期：2026-12-15。本節優先，後方正式版本、驗收、補教、來源調查及失敗紀錄完整保留為歷史。使用者已明確暫緩 Steam、優先開發 YouTube；Q1～Q11 沿用，不重新訪談。
+
+## 現況與修改
+
+起始為已驗收的 79fed8e66ee43b00ad3f7de17c62975bd453e015，master、乾淨工作目錄、無遠端。沿用 Windows／VS Code、Python 3.12.10、Flask 3.1.3、Requests 2.34.2、port 5001；本次沒有安裝新套件。
+
+app.py 新增 get_youtube_videos(keyword)，回傳 (videos, error)，每筆只有 title、url。使用環境變數 YOUTUBE_API_KEY，公開影片搜尋不需 OAuth。請求官方 https://youtube.googleapis.com/youtube/v3/search，part=snippet、type=video、maxResults=5、order=relevance；q 為去首尾空白後的輸入加「遊戲攻略」，部分名稱由來源搜尋。Header 傳 key、timeout=10、不跟隨轉址。空白／缺 key 不連外，連線、逾時、HTTP/API、額度、格式錯誤與空結果分開處理，只顯示固定提示，沒有原始例外或金鑰值。
+
+解析 items[].id.videoId／snippet.title，確認影片 ID、排除重複與非影片、保留來源順序、最多五筆；固定組成 YouTube 連結，HTML 字元解碼後仍由 Jinja2 跳脫。原 get_games()、模擬價格、關鍵字篩選與首頁行為保留。模板新增獨立 YouTube 標題／連結、錯誤或無結果區塊，以及來源／條款／隱私與資料傳送說明。
+
+requirements 增列 requests；tests/test_youtube.py 新增 15 組明示模擬 API 回應，真實解析與模板照跑；test_stage0.py 與 HTTP 子程序明確移除測試 key，避免繼承實際憑證連外；check_youtube_live.py 是另行的一次真實查詢檢查，缺 key 就 SKIP。README 已含完整 key 申請、不回顯設定、啟動與人工驗收。
+
+## 測試證據與目前限制
+
+由 Codex 命令工具於 C:\Users\yuten\Desktop\GameGuide 執行，未冒稱 VS Code 終端機實測：
+
+```powershell
+.\.venv\Scripts\python.exe -X utf8 tests\test_youtube.py
+.\.venv\Scripts\python.exe -X utf8 tests\test_stage0.py
+.\.venv\Scripts\python.exe -X utf8 tests\test_http_stage0.py
+.\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe -X utf8 tests\check_youtube_live.py hades
+```
+
+實際結果：15/15 OFFLINE PASS、10/10 PASS、6/6 HTTP PASS，結束碼皆 0；pip check 無衝突。先有新功能標題未顯示的預期失敗，再實作通過。涵蓋中英／部分查詢、五筆、標題與 URL、去重與非影片、文字還原／跳脫、空白、缺 key、空結果、網路／timeout、403 額度原因／429／API 拒絕／5xx／轉址、無效 JSON／結構，以及假 sentinel 不出現在頁面或輸出。測試 fixture 未放入正式結果。
+
+目前 YOUTUBE_API_KEY 未設定（只查布林狀態，不輸出值），live 腳本為 **LIVE SKIP**，沒有發送真實搜尋 API 請求。不能宣稱 API 金鑰、網路、Header 相容性、真實影片相關性或連結實測通過；即使日後 LIVE PASS，仍需人工驗收影片。有學網限制時不繞過，也不改爬 YouTube 頁面。
+
+官方依據：使用者指定 search.list 與 authentication 文件，另核對系統參數、開發人員政策及額度表。現行官方預設 search.list 獨立每日 100 次、每次 1 quota，實際 Console 為準；只發一次搜尋、不自動重試或分頁。完整來源連結與本輪操作見 PROGRESS.md。
+
+## 人工驗收、教學與停止位置
+
+使用者自行依 README 申請 key，API 限制只允許 YouTube Data API v3，不啟用付費；真實值只用不回顯方式設到本機終端機環境，不能貼到聊天／Notion／程式／HTML／交接或測試輸出。缺 key 也可人工驗收原遊戲與設定提示；有 key 且網路允許後再確認最多五部真實影片、標題與連結。空白、無結果、服務錯誤須分開判讀。
+
+本輪人工驗收、ChatGPT 教學及理解測驗尚未完成，不提前建立正式功能 Commit。原階段 0 8/8 與離線 get_games() 1/1 已通過的紀錄維持，不擴張為本次新觀念已理解。
+
+唯一理解題：如果 YouTube API 查詢失敗，原本的遊戲搜尋結果應該一起消失，還是繼續顯示？待回答，提問後停止；此題正確也不代表全部 API 語法皆理解。
+
+Notion 延用原學校帳號同頁，本輪 185～192 操作與交付狀態已成功追加，工具回傳 Page updated；同步回執及範圍見 PROGRESS.md。同步為操作摘要，不包含整份專案或真實金鑰。完成可執行測試後停下，等人工驗收及 ChatGPT 教學；不開發 Steam、Xbox、巴哈姆特、LINE、縮圖／嵌入或全面美化，不推送遠端。
+
+---
+
+# 離線重構結案交接歷史（完整保留）
+
 # GameGuide｜最新交接：離線 get_games() 重構驗收結案
 
 日期：2026-12-15（Asia/Taipei）。本節優先，後方離線準備、待答題、階段 0 結案及初始化快照完整保留為歷史。

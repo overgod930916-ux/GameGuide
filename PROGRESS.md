@@ -1,3 +1,301 @@
+# GameGuide｜2026-12-20 完整網站功能實作完成（待統一人工驗收與總教學）
+
+**目前進度：已完成網站全部核心功能與自動化測試，等待使用者統一人工驗收、設定本機 YouTube API Key 驗證真實影片，並依序進行完整程式碼總教學。** 未建立 Git 正式版本、未推送遠端。原 Notion 頁先前已回報 deleted，**196～204 先保存於本機待補記**。
+
+## 本輪總覽與關卡狀態
+
+| 項目 | 狀態 |
+|---|---|
+| YouTube 無金鑰驗收 T01～T04 | ✅ 使用者回報 `A`，4/4 通過 |
+| 開發節奏調整 | 使用者明確選擇「整個專題由 AI 盡量連續做完，最後再一起驗收和教學」 |
+| Steam 新台幣價格（階段 2） | ✅ 已實作並通過離線＋真實來源檢查（區分免費遊玩與查無價格） |
+| Xbox 新台幣價格（階段 3） | ✅ 已實作並通過離線＋真實來源檢查（排除訂閱 0 元、去重與相關性過濾） |
+| 同版本價差比較（階段 4） | ✅ 已實作並通過離線＋真實實測（Hades、Hades II、Minecraft Legends 實測成功） |
+| YouTube 完整版（階段 5） | ✅ 已補齊縮圖與 `youtube-nocookie.com` 嵌入播放；離線 15/15 通過，真實 API 因未設金鑰為 `LIVE SKIP` |
+| 巴哈姆特網頁爬蟲（階段 6） | ✅ 已實作真正的 `requests` + `BeautifulSoup` HTML 爬蟲（符合 `robots.txt`），通過離線＋真實實測 |
+| 手機友善 CSS 美化（階段 7） | ✅ 已實作 RWD 響應式介面與手機友善排版 |
+| LINE 與公開 HTTPS 部署（階段 8～9） | ⏳ 程式已支援 `PORT` 環境變數，[README.md](README.md) 已補完整步驟；實際外部平台帳號設定待使用者操作 |
+| 完整人工驗收與程式碼總教學 | ⏳ 待完成（未答題項目均維持待確認，絕不標記已理解） |
+| Git 正式版本 | ⏳ 維持 `HEAD 79fed8e`，未提交、未推送 |
+
+### 200｜Antigravity 接手與 T01～T04 通過
+
+Antigravity 依序讀取專案規範、交接文件、進度、學習紀錄與全部程式／測試後，向使用者摘要現況並提供 T01～T04 驗收指引。使用者回報 `A`（4/4 通過），並明確指示「先不要教我，全部做完再教我」，經確認後選擇「整個專題由 AI 盡量連續做完，最後再一起驗收和教學」。
+
+### 201｜各資料來源規範與即時回應實測
+
+由 Antigravity 命令工具執行（先嘗試沙箱內失敗於 DNS 解析，後改於本機網路執行唯讀探測）：
+
+- **Steam**：驗證 `https://store.steampowered.com/api/storesearch/?term=...&cc=tw&l=tchinese` 與 `appdetails` 回傳 200 JSON，正確取得新台幣價格（分轉元）及 `is_free` 判斷。
+- **Xbox**：驗證微軟公開目錄 `https://displaycatalog.mp.microsoft.com/v7.0/productFamilies/Games/products?market=TW&languages=zh-TW,en-US&query=...` 回傳 200 JSON，並確認 `RemediationRequired=True` 為訂閱制 0 元項目，不可視為免費售價。
+- **巴哈姆特**：讀取 `acg.gamer.com.tw/robots.txt`（`Allow: /`）與 `forum.gamer.com.tw/robots.txt`（僅禁 `/Bo.php`、`/embed.php`），驗證 `https://acg.gamer.com.tw/search.php?encode=utf8&s=3&kw=...` 回傳完整靜態 HTML（`table.search_table tr` 與 `p.search_title a`），適合以 `BeautifulSoup` 解析。
+
+### 202｜完整後端、模板、樣式與依賴實作
+
+由 Antigravity 檔案工具修改：
+
+- [requirements.txt](requirements.txt)：補列既有 `.venv` 已安裝並開始直接使用的 `beautifulsoup4==4.15.0`（未安裝新套件）。
+- [app.py](app.py)：實作 `get_steam_games()`、`get_steam_app_price()`、`get_xbox_games()`、`extract_xbox_price()`、`extract_xbox_image()`、`normalize_game_name()`、`extract_edition()`、`compare_prices()`、`get_youtube_videos()`（新增縮圖與 `embed_url`）、`parse_bahamut_search_html()`、`get_bahamut_articles()`，並於 `home()` 整合四個獨立來源與錯誤隔離；支援環境變數 `PORT`（預設 `5001`）。
+- [templates/index.html](templates/index.html) 與 [static/style.css](static/style.css)：建立響應式手機友善介面，含價格比較卡片、Steam／Xbox 雙欄商品卡、YouTube 縮圖與 `<details>` 嵌入播放、巴哈姆特攻略清單、頁尾來源與政策說明；全程保留 Jinja2 自動跳脫。
+
+### 203｜完整離線測試與真實來源驗證
+
+由 Antigravity 命令工具於 `C:\Users\yuten\Desktop\GameGuide` 執行（非 VS Code 終端機實測）：
+
+```powershell
+.\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe -X utf8 tests\test_stage0.py
+.\.venv\Scripts\python.exe -X utf8 tests\test_youtube.py
+.\.venv\Scripts\python.exe -X utf8 tests\test_gameguide.py
+.\.venv\Scripts\python.exe -X utf8 tests\test_http_stage0.py
+.\.venv\Scripts\python.exe -X utf8 tests\check_youtube_live.py Hades
+.\.venv\Scripts\python.exe -X utf8 tests\check_live_sources.py Hades
+.\.venv\Scripts\python.exe -X utf8 tests\check_live_sources.py 黑神話
+.\.venv\Scripts\python.exe -X utf8 tests\check_live_sources.py Minecraft
+.\.venv\Scripts\python.exe -X utf8 tests\check_live_sources.py "Apex Legends"
+```
+
+- **離線與本機 HTTP 結果（全部結束碼 0）**：
+  - `pip check`：`No broken requirements found.`
+  - [test_stage0.py](tests/test_stage0.py)：`5/5 BASELINE PASS`
+  - [test_youtube.py](tests/test_youtube.py)：`15/15 OFFLINE PASS`（含縮圖與 `youtube-nocookie.com` 嵌入驗證）
+  - [test_gameguide.py](tests/test_gameguide.py)：`5/5 GAMEGUIDE OFFLINE PASS`（涵蓋 Steam、Xbox、同版本價差比較、巴哈姆特爬蟲、首頁四來源隔離與 XSS 跳脫）
+  - [test_http_stage0.py](tests/test_http_stage0.py)：`3/3 HTTP PASS`（本機實際啟動 5001，驗證 `/`、`/?keyword=+++`、`/static/style.css` 均回傳 200，結束後停止自建子程序）
+- **真實來源檢查結果（`check_live_sources.py`，結束碼 0）**：
+  - `Hades`：Steam 5 筆（Hades II NT$ 292、Hades NT$ 102 等）、Xbox 3 筆（Hades NT$ 859、Hades II NT$ 499 等）、價差比較 2 筆（Hades II Steam 省 NT$ 207；Hades Steam 省 NT$ 757）、巴哈姆特 5 篇真實攻略心得。
+  - `黑神話`：Steam 5 筆（黑神話：悟空 NT$ 896、黑神話：天命人 查無價格 等）、Xbox 0 筆（正確排除無關補位）、巴哈姆特 5 篇黑神話：悟空全流程攻略。
+  - `Minecraft`：Steam 5 筆、Xbox 5 筆（正確去重）、價差比較 1 筆（Minecraft Legends 標準版 Steam 省 NT$ 4，未誤比豪華版）、巴哈姆特 5 篇。
+  - `Apex Legends`：Steam 1 筆（免費遊玩）、巴哈姆特 5 篇（已再微調標題／板名權重為 +5，使遊戲標題更優先於硬體評測文）。
+  - `YouTube`：因本機未設定 `YOUTUBE_API_KEY`，為 `LIVE SKIP`，未發送真實 API 請求，待使用者本機設金鑰後實測。
+
+### 204｜文件更新與停止關卡
+
+更新 [README.md](README.md)（新增完整操作、測試、HTTPS 部署與 LINE 圖文選單設定步驟）、[PROGRESS.md](PROGRESS.md)、[LEARNING.md](LEARNING.md) 與 [CHATGPT_HANDOFF.md](CHATGPT_HANDOFF.md)，保留所有歷史紀錄。不建立 Git Commit、不推送遠端，等待使用者統一操作驗收後開始總教學。
+
+### 205｜加入本機 `.env` 自動讀取與離線測試隔離
+
+依使用者要求「先幫我把金鑰加入」，因安全規範不得讀取或於對話接收真實金鑰，Antigravity 於 [app.py](app.py) 新增零依賴的 `load_local_env()`（支援 PowerShell 5.1 的 UTF-8 BOM，不覆蓋已存在的環境變數，且可由 `GAMEGUIDE_SKIP_DOTENV=1` 停用），並建立 [.env.example](.env.example) 與測試案例 `G06`。同時更新四份離線測試皆設定 `GAMEGUIDE_SKIP_DOTENV=1`，確保使用者在本機建立 `.env` 後，離線測試仍不會觸碰真實金鑰或連外。實測結果：`git check-ignore -v .env` 命中 `.gitignore:11:.env`、`test_stage0.py` 5/5 通過、`test_youtube.py` 15/15 通過、`test_gameguide.py` 6/6 通過；`test_http_stage0.py` 因 5001 埠目前由使用者開啟中的網站占用而回報 `WinError 10048` 停止（未終止使用者程序，屬預期保護機制）。
+
+### 206｜移除網頁區塊標題上的「最多 5 筆／部／篇」標籤字樣
+
+依使用者意見修改 [templates/index.html](templates/index.html)，將 Steam、Xbox、YouTube 與巴哈姆特四個區塊右上角標籤的「最多 5 筆・」「最多 5 部・」「最多 5 篇・」移除（後端查詢仍維持每來源最多五筆規則）。已重跑離線測試確認通過。
+
+### 207｜新增 LINE 官方聊天機器人（Webhook）與 Render 免費部署設定
+
+依使用者最新決定，將 LINE 整合由圖文選單擴充為**官方聊天機器人（純文字整理回覆）**，並選定 **Render 免費方案**作為公開 HTTPS 部署平台（原有網頁版完整保留）。Antigravity 完成以下修改與驗證：
+
+- [app.py](app.py)：新增 `fetch_all_sources()`（以標準庫 `ThreadPoolExecutor` 同時查詢四個來源，加速網頁與 LINE 回覆）、`verify_line_signature()`（HMAC-SHA256 驗簽）、`build_line_help_text()`、`build_line_reply_text()`（整理價差、Steam、Xbox、YouTube、巴哈姆特與網頁版連結，並做 5000 字元安全截斷）、`send_line_reply()`（呼叫免費 Reply API）、`POST /callback` 與 `GET /health`。
+- [.env.example](.env.example) 與 [render.yaml](render.yaml)：補上 `LINE_CHANNEL_SECRET`、`LINE_CHANNEL_ACCESS_TOKEN`、`PUBLIC_BASE_URL` 範本與 Render 免費 Web Service 設定。
+- [tests/test_line_bot.py](tests/test_line_bot.py)：新增 7 項 LINE 機器人離線測試（健康檢查、HMAC 簽章、缺設定 503、錯簽章 400、Verify 空事件 200、加入好友／說明指令、完整四來源查詢回覆與不洩漏金鑰）。
+- 離線測試實測（Antigravity 命令工具執行）：`test_stage0.py` 5/5、`test_youtube.py` 15/15、`test_gameguide.py` 6/6、`test_line_bot.py` 7/7 全部通過（結束碼 0）。
+- [README.md](README.md) 與 [LEARNING.md](LEARNING.md) 已同步更新；尚未建立 Git Commit、未推送遠端（須等使用者核對與同意）。
+
+---
+
+# GameGuide｜2026-12-20 移交 Antigravity
+
+**等待本人驗收 YouTube T01～T04。** 點開 [接手文件](ANTIGRAVITY_HANDOFF.md) 即可照表操作。未進入新功能，未提交或推送。原 Notion 頁回報 deleted，最近一次本機記載同步至 195，**196～199 待補記**。
+
+### 196｜確認原工作區與接手位置
+
+Codex 命令工具在 `C:\Users\yuten\Desktop\GameGuide` 執行，非使用者在 VS Code 操作。第一次讀檔顯示亂碼，改用 UTF-8 輸出後核對原規範與最新摘要。以下是此次讀取與檢查的重現指令，部分分段讀取合併列示。
+
+```powershell
+Set-Location 'C:\Users\yuten\Desktop\GameGuide'
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+Get-Location
+Get-ChildItem -Force | Select-Object Name,Length
+Get-ChildItem tests,templates,static -File
+Get-Content AGENTS.md -Encoding UTF8 -TotalCount 87
+Get-Content PROGRESS.md,CHATGPT_HANDOFF.md,LEARNING.md,README.md -Encoding UTF8 -TotalCount 76
+Get-Content app.py,templates/index.html,static/style.css,requirements.txt,.gitignore,tests/check_youtube_live.py -Encoding UTF8
+Get-Content tests/test_http_stage0.py -Encoding UTF8 -TotalCount 33
+Select-String -Path tests/test*.py -Pattern 'def |if __name__|os.environ|5001|import app' -Encoding UTF8
+git ls-files
+git status --short --branch
+git log -3 --oneline
+git remote
+git diff --cached --name-only
+Get-FileHash app.py,templates/index.html,tests/*.py,requirements.txt,LEARNING.md,README.md,AGENTS.md,CHATGPT_HANDOFF.md,PROGRESS.md
+.\.venv\Scripts\python.exe -X utf8 -c "import sys,importlib.metadata as m;print(sys.version, m.version('flask'),m.version('requests'))"
+```
+
+master、HEAD 79fed8e，無遠端、無暫存。既有 9 檔修改及 2 個未追蹤測試，明細見交接文件。Python 3.12.10、Flask 3.1.3、Requests 2.34.2。
+
+### 197｜重跑現有測試
+
+```powershell
+.\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe -X utf8 tests/test_stage0.py
+.\.venv\Scripts\python.exe -X utf8 tests/test_youtube.py
+.\.venv\Scripts\python.exe -X utf8 tests/test_http_stage0.py
+```
+
+依賴正常、原搜尋 10/10、影片離線 15/15、本機 HTTP 6/6。未呼叫真實 YouTube API，未改變人工與理解紀錄。
+
+### 198｜建立交接入口並檢查啟動方式
+
+Codex 用 apply_patch 新增 GEMINI.md、ANTIGRAVITY_HANDOFF.md，前置更新 CHATGPT_HANDOFF.md 和 PROGRESS.md，保留舊文。未改動網站及測試。以臨時 Python 子程序執行交接文件的無金鑰啟動指令，驗證即使子程序起初有測試用環境值，也會忽略它。以 http.client 在 127.0.0.1:5001 逐一驗證 T01～T04 的 HTTP 200、遊戲筆數、遊戲名稱與提示，4/4 通過，已結束測試子程序。以下為等效重現方式，請在第二個終端機執行請求。
+
+```powershell
+.\.venv\Scripts\python.exe -X utf8 -c "import os, runpy; os.environ.pop('YOUTUBE_API_KEY', None); runpy.run_path('app.py', run_name='__main__')"
+# 第二個 PowerShell 終端機
+foreach ($q in '%20','ha','ii','minecraft') {
+    (Invoke-WebRequest -UseBasicParsing "http://127.0.0.1:5001/?keyword=$q").Content
+}
+# 第一個終端機按 Ctrl+C 結束
+```
+
+### 199｜Antigravity 開啟與同步狀態
+
+已核對 Antigravity IDE 1.107.0 與命令說明。首次以相對路徑開啟，桌面工具初始化失敗，改用視窗清單確認有 Antigravity IDE。取得畫面授權逾時，命令列狀態未列出專案。改以絕對路徑重試，並以 ask 模式指定交接文件。兩個指令均回傳 0，仍無法確認助理收件或回覆。若未看到接手對話，在原專案內貼上交接文件首段指令即可。
+
+```powershell
+Get-Command antigravity,agy,antigravity-ide -ErrorAction SilentlyContinue | Select-Object Name,Source
+antigravity-ide --version
+antigravity-ide --help
+antigravity-ide chat --help
+antigravity-ide --new-window . .\ANTIGRAVITY_HANDOFF.md
+Get-Process -Name '*antigravity*' -ErrorAction SilentlyContinue | Select-Object Id,ProcessName,MainWindowTitle
+antigravity-ide --status | Select-String 'GameGuide|Window|ANTIGRAVITY_HANDOFF'
+antigravity-ide --new-window 'C:\Users\yuten\Desktop\GameGuide' 'C:\Users\yuten\Desktop\GameGuide\ANTIGRAVITY_HANDOFF.md'
+antigravity-ide chat --mode ask --new-window --add-file 'C:\Users\yuten\Desktop\GameGuide\ANTIGRAVITY_HANDOFF.md' '請接手 GameGuide。先只讀取附上的 ANTIGRAVITY_HANDOFF.md。用繁體中文簡述目前進度與尚缺的驗證，提供無金鑰啟動方式及 T01～T04 回報格式，等我親自驗收。不要改檔、執行指令、連外或提交。若無法讀取附件請明說。'
+git diff --check -- CHATGPT_HANDOFF.md PROGRESS.md
+git status --short --branch
+```
+
+以學校帳號透過 Notion fetch 查詢[原紀錄頁](https://www.notion.so/43694d7b694281009a7af01c34dbdf4b)，回傳已刪除且無內容。未還原、未改用其他頁面或帳號。待可用時先核對最後一筆再補記。
+
+---
+
+# GameGuide｜2026-12-16 需求、協作與教學整合
+
+**目前等使用者回報 YouTube 無金鑰 T01～T04。** 詳見 [CHATGPT_HANDOFF.md](CHATGPT_HANDOFF.md) 開頭。前一輪測試數字沿用 12/15 紀錄，本輪未執行網站或 API 測試，未更新人工驗收與理解成績。
+
+### 193｜核對需求與現況
+
+Codex 在 `C:\Users\yuten\Desktop\GameGuide` 以命令工具讀取檔案，另查原對話與同一 Notion 頁。首次 PowerShell 顯示中文亂碼，切換輸出為 UTF-8 後重讀。對話清單工具失敗，改從 ChatGPT 網頁核對〈遊戲比價攻略網站〉與〈GameGuide｜接續教學〉。未找到〈整理Gemini與codex協作流程〉完整原文，依可核實的討論和 V1.0 記載分工，Gemini 僅列可選建議。沒有把舊教學停留點當成本輪進度。
+
+### 194｜整合與查核
+
+以 Codex apply_patch 在 CHATGPT_HANDOFF.md、PROGRESS.md 前方新增內容，未修改程式或測試。保留原有未提交變更。此輪檢查指令彙整如下，可在 VS Code PowerShell 重現。
+
+```powershell
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+Get-Location
+Get-ChildItem -Name
+git status --short --branch
+git log -4 --oneline
+git diff --cached --name-only
+Get-Content -Encoding UTF8 AGENTS.md -TotalCount 83
+Get-Content -Encoding UTF8 PROGRESS.md,CHATGPT_HANDOFF.md,LEARNING.md -TotalCount 44
+Get-Content -Encoding UTF8 CHATGPT_HANDOFF.md | Select-Object -Skip 46 -First 20
+Get-Content -Encoding UTF8 app.py,templates/index.html,requirements.txt
+Select-String -Path *.md -Pattern 'Gemini' -Encoding UTF8 | Select-Object -First 12
+Select-String -Path CHATGPT_HANDOFF.md -Pattern '^# ' -Encoding UTF8 | Select-Object -First 14
+.\.venv\Scripts\python.exe -X utf8 -c "import sys,importlib.metadata as m; print(sys.version.split()[0],m.version('flask'),m.version('requests'))"
+git diff --check -- CHATGPT_HANDOFF.md PROGRESS.md
+```
+
+核對結果為 master、HEAD 79fed8e、暫存區空白，Python 3.12.10、Flask 3.1.3、Requests 2.34.2。未提交、未推送。下方指令與舊紀錄的行號以當時檔案為準。
+
+### 195｜Notion 同步
+
+已於原 [Notion 頁](https://www.notion.so/43694d7b694281009a7af01c34dbdf4b) 末尾追加 193～195，保留 185～192 與 ChatGPT 接收紀錄。首次 insert_content 使用 new_str 遭參數驗證拒絕，改用 content 重試收到 Page updated。同步範圍為需求、分工、查核指令、結果、限制和待驗收案例。文件相對連結與必備項目檢查通過，舊交接及進度標題仍在。git diff --check 無空白錯誤，Git 提醒 PROGRESS.md 的 LF 日後將轉為 CRLF。
+
+---
+
+# GameGuide 最新進度：YouTube 遊戲影片查詢 MVP
+
+日期：2026-12-15（Asia/Taipei）。使用者明確暫緩 Steam，授權優先開發 YouTube 單一功能。Q1～Q11 沿用，不重問；後方已驗收版本、補教與失敗紀錄全部保留為歷史。
+
+## 狀態與界線
+
+| 項目 | 本輪結果 |
+|---|---|
+| 起始版本 | master，79fed8e66ee43b00ad3f7de17c62975bd453e015，已驗收離線重構，起始工作目錄乾淨 |
+| 程式與模板 | get_youtube_videos(keyword) 與獨立 YouTube 區塊已實作；原 get_games() 模擬搜尋保留 |
+| 離線 YouTube 測試 | 15/15 OFFLINE PASS，明確使用測試 API 回應 |
+| 原搜尋回歸 | 10/10 PASS |
+| 本機 HTTP | 6/6 HTTP PASS；測試環境無金鑰，不連 YouTube |
+| 套件 | Requests 2.34.2 已在既有 .venv；只補 requirements，無安裝新套件；pip check 通過 |
+| 真實 API 測試 | LIVE SKIP：YOUTUBE_API_KEY 未設定；沒有發出真實搜尋請求，不標通過 |
+| 人工驗收／教學 | 待完成；本輪理解題尚待回答，不標理解通過 |
+| Git | 本輪未暫存、未建立正式 Commit、未推送 |
+| Notion | 已成功追加 185～192 操作與交付狀態，回執見下方 |
+
+本輪不做 Steam、Xbox、巴哈姆特、LINE、全面 CSS、縮圖或嵌入。這是官方 API 串接，並非網頁爬蟲；原專題保留真正爬蟲的要求未取消。
+
+## 官方依據與實作決策
+
+- [search.list](https://developers.google.com/youtube/data/reference/rest/v3/search/list?hl=zh-TW) 與 [認證](https://developers.google.com/youtube/data/guides/authentication)：搜尋公開影片使用 API Key，不需 OAuth。請求限定影片與五筆，保留來源相關性順序。
+- [Google 系統參數](https://docs.cloud.google.com/apis/docs/system-parameters)：key 可用 X-Goog-Api-Key Header；本程式不把 key 放 URL，亦不跟隨轉址。實際 YouTube Header 相容性仍待有 key 的真實測試。
+- [官方額度表](https://developers.google.com/youtube/data/determine_quota_cost) 現列 search.list 獨立每日預設 100 次、每次 1 quota，Console 配置為準；沒有沿用舊「每次 100 units」說法，也沒有開通付費服務。
+- [開發人員政策](https://developers.google.com/youtube/terms/developer-policies)：清楚標示 YouTube 來源、不混入模擬影片、不改寫原標題；網頁附上條款、隱私連結及資料傳送說明，不保存影片結果。
+- q 使用去首尾空白的輸入加「遊戲攻略」，符合優先攻略方向。調查發現 OR 的分組優先序未明確定義，因此未採複合 OR 查詢，也不聲稱已驗證該分組。部分名稱交由 YouTube 搜尋，本地不再以片名字串硬篩。
+
+## 本輪操作（185～192）
+
+### 185｜讀取現況與範圍
+
+讀取規範、最新進度、交接、學習、app.py、模板、依賴及兩套測試，核對 git status／log／remote；確認 79fed8e 正式版本與乾淨起點。使用 Superpowers 規劃、TDD／完成前驗證與 Caveman 範圍控制；已確認需求沒有重大設計問題，不重啟 GrillMe 訪談。唯讀代理調查官方文件與測試風險，不授權其改檔或查詢真實影片。
+
+### 186｜官方文件與環境查驗
+
+以網頁工具閱讀指定文件及政策；只查官方文件，沒有發送搜尋 API 請求。檢查環境僅輸出 key 是否已設定（False），不讀出值；確認 Requests 2.34.2 已安裝。Notion fetch 成功，已核對離線重構的結案與暫緩 Steam 紀錄。
+
+### 187｜先失敗的功能測試
+
+先新增 tests/test_youtube.py，全部影片、ID 與 API 回應明示離線 fixture，HTTP 邊界用 unittest.mock 替換。舊首頁沒有影片區時，第 Y01 組因預期影片標題未出現而 AssertionError、結束碼 1；不是金鑰、套件或網路問題。官方 OR 語法分組調查後，測試規格先改為單一「遊戲攻略」後綴，再進行實作。
+
+### 188｜最小實作與金鑰保護
+
+app.py 新增 get_youtube_videos()，回傳 (videos, error)。空白與缺 key 不連外；請求一次、10 秒 timeout、不跟隨轉址。處理 timeout、RequestException、HTTP/API 拒絕、403 額度原因、429、格式異常與空結果。只取合法影片 ID／標題、去重、最多五筆，固定組成 YouTube 影片網址。固定錯誤訊息不帶原始例外、回應或 key。
+
+首頁保留 get_games() 與原篩選，另傳影片清單／錯誤給模板。模板保留模擬價格標示，新增獨立 YouTube 來源與標題連結、錯誤／空結果分支、條款與隱私說明；沒有新增 CSS。requirements 增列 requests==2.34.2，未安裝新套件。
+
+### 189｜離線測試與回歸隔離
+
+test_youtube.py 實際測試解析與模板，涵蓋中英部分查詢及參數、五筆與來源順序、去重／非影片、HTML 字元還原／跳脫、空白、缺 key、無影片、逾時／網路、API／額度／轉址、無效 JSON／資料結構／ID，以及含假 sentinel 的錯誤不進入 HTML 或輸出。
+
+原 test_stage0.py 在測試期間清空 key；HTTP 腳本 Popen 使用移除 key 的環境副本，避免繼承真實 key 而連外／耗額度。原遊戲驗證保留，另確認缺 key 的 YouTube 提示及空白隱藏區塊。
+
+### 190｜本輪實際驗證
+
+執行於 C:\Users\yuten\Desktop\GameGuide，工具為 Codex 命令工具，未冒稱 VS Code 終端機實測：
+
+```powershell
+.\.venv\Scripts\python.exe -X utf8 tests\test_youtube.py
+.\.venv\Scripts\python.exe -X utf8 tests\test_stage0.py
+.\.venv\Scripts\python.exe -X utf8 tests\test_http_stage0.py
+.\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe -X utf8 tests\check_youtube_live.py hades
+```
+
+結果：15/15 OFFLINE PASS、10/10 PASS、6/6 HTTP PASS；pip check 為 No broken requirements found.，皆結束碼 0。live 腳本回報 LIVE SKIP、結束碼 0，因無 key 沒有請求；該 0 不等於真實 API 通過。HTTP 六例皆 200，遊戲筆數 0／2／2／1／0／0，子程序結束。未使用真實 API Key，也沒有在輸出或文件中放真實值。
+
+### 191｜程式審查與文件
+
+唯讀代理完成審查，未發現阻擋 MVP 的問題：原功能保留、來源錯誤隔離、金鑰不入模板、ID／標題處理、測試環境移除 key、離線與真實界線皆符合；代理沒有修改、執行測試或連外。README 更新 API Key 申請、後端限制、不回顯環境變數輸入、執行測試與人工驗收；本檔、LEARNING 與 HANDOFF 記錄待驗收／待學習與實測界線，歷史完整保留。
+
+最終檢查：僅九個預期既有檔案修改與兩個新增測試檔；Python 語法及 git diff --check 通過，常見 Google key／私鑰／Token 格式無命中，沒有環境或快取被納入清單。檢查只輸出檔名位置，不輸出秘密值；不等同完整安全稽核。暫存區空白，正式 HEAD 維持 79fed8e，沒有 Commit 或推送。
+
+### 192｜同步及停止關卡
+
+沿用同一 Notion 頁及學校帳號，追加本輪目的、動作、檔案、指令、結果與失敗；成功後才補入回執。正式功能 Commit 必須等人工驗收及教學完成，本輪不提交。停止在 YouTube 人工驗收及 ChatGPT 教學，不自動接續其他功能。
+
+同步回執：Notion 工具回傳 `Page updated`，無警告或非同步任務；已追加 185～192、離線／真實測試區分與待驗收／待答題。同步為操作摘要，非整份專案或 API 回應；沒有真實金鑰。成功後本機補入此回執，保留先前所有紀錄。
+
+## 下一步與唯一理解題
+
+README 已列申請 key 與 VS Code 操作步驟；使用者自行建立憑證，不能把真實 key 貼到聊天／Notion／程式或測試輸出。學網仍受限時，不繞過限制，真實驗證維持待辦。
+
+唯一理解題：如果 YouTube API 查詢失敗，原本的遊戲搜尋結果應該一起消失，還是繼續顯示？待回答；提問後停止，不提前標示理解通過。人工驗收與完整教學亦待 ChatGPT／使用者確認。
+
+---
+
+# 離線重構結案歷史（完整保留）
+
 # GameGuide 最新進度：離線 get_games() 重構結案
 
 日期：2026-12-15（Asia/Taipei）。本節優先；下方來源調查、失敗、待答與階段 0 紀錄完整保留為歷史。
